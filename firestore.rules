@@ -1,0 +1,467 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: portfolios
+// Document ID: {uid} (must match Firebase Auth UID of the owner)
+// Fields:
+//   - ownerId: string (required, immutable, must equal {uid} and request.auth.uid)
+//   - username: string (required, 3-30 chars, lowercase slug ^[a-z0-9]+(-[a-z0-9]+)*$, non-reserved)
+//   - published: bool (required) - controls public visibility of this portfolio
+//   - theme: map (required, required keys: id, accentColor; optional: heroLayout, cardStyle, radius, bgPattern, fontPair)
+//       - id: string (required, enum: 'obsidian-emerald' | 'minimal-light' | 'indigo-glass' | 'sunset-copper' | 'forest-sage' | 'mono-terminal' | 'bento-studio' | 'swiss-editorial' | 'nordic-slate' | 'tokyo-night' | 'broadsheet-press' | 'retro-amber')
+//       - accentColor: string (required, hex color ^#[0-9a-fA-F]{3,8}$)
+//       - heroLayout: string (optional, enum: 'left' | 'centered' | 'bento' | 'sidebar' | 'newspaper' | 'showcase')
+//       - cardStyle: string (optional, enum: 'solid' | 'glass' | 'outline' | 'brutalist')
+//       - radius: string (optional, enum: 'sharp' | 'soft' | 'rounded')
+//       - bgPattern: string (optional, enum: 'dots' | 'grid' | 'glow' | 'plain')
+//       - fontPair: string (optional, enum: 'space-inter' | 'jakarta' | 'serif-inter' | 'mono')
+//   - content: map (required, required keys: profile, projects, certificates, skills; optional: experience, avatarUrl, extraSocials)
+//       - profile: map (required, exact keys: name, shortMark, role, status, headline,
+//                       bio, aboutParagraphs, education, email, resumeUrl, socials)
+//           - name: string (required, <= 120 chars)
+//           - shortMark: string (required, <= 10 chars)
+//           - role: string (required, <= 160 chars)
+//           - status: string (required, <= 160 chars)
+//           - headline: string (required, <= 300 chars)
+//           - bio: string (required, <= 2000 chars)
+//           - aboutParagraphs: list (required, <= 20 items)
+//           - education: map (required, exact keys: degree, specialization, institution; each string <= 200 chars)
+//           - email: string (required, empty or valid email <= 254 chars; intentionally public when published == true)
+//           - resumeUrl: string (required, empty or http(s)/relative URL <= 2000 chars)
+//           - socials: map (required, exact keys: github, githubLabel, linkedin, linkedinLabel)
+//               - github: string (required, empty or http(s)/relative URL <= 2000 chars)
+//               - githubLabel: string (required, <= 200 chars)
+//               - linkedin: string (required, empty or http(s)/relative URL <= 2000 chars)
+//               - linkedinLabel: string (required, <= 200 chars)
+//       - projects: list (required, <= 50 items)
+//       - certificates: list (required, <= 50 items)
+//       - skills: list (required, <= 30 items)
+//       - experience: list (optional, <= 30 items)
+//       - avatarUrl: string (optional, empty or http(s)/relative URL <= 2000 chars)
+//       - extraSocials: list (optional, <= 10 items)
+//   - createdAt: timestamp (required on create, optional on merge update if absent, immutable if present)
+//   - updatedAt: timestamp (required)
+//
+// Access Patterns (portfolios/{uid}):
+//   - get: public when resource.data.published == true; owner always (including when doc does not yet exist)
+//   - list: denied (no public enumeration)
+//   - create/update/delete: owner only, with full schema/type/size validation on create & update
+//
+// Note on PII & List Inspection:
+//   - When published == true, content.profile.email is readable by anyone who knows the uid/username
+//     so visitors can contact the portfolio owner. Unpublished portfolios are strictly owner-only.
+//   - Firestore CEL cannot iterate over arbitrary-length lists, so projects/certificates/skills/
+//     experience and aboutParagraphs enforce size bounds only. Validate item schemas in client code
+//     and/or Cloud Functions before broad production use.
+//
+// Subcollection: portfolios/{uid}/messages
+// Document ID: {messageId} (auto-generated ID)
+// Fields:
+//   - name: string (required, 1-120 chars, immutable)
+//   - email: string (required, 3-254 chars, valid email, immutable) - visitor PII, owner-readable only
+//   - subject: string (required, 0-200 chars, immutable)
+//   - message: string (required, 1-3000 chars, immutable)
+//   - read: bool (required; must be false on create; only field mutable by owner on update)
+//   - createdAt: timestamp (required, immutable)
+//
+// Access Patterns (portfolios/{uid}/messages/{messageId}):
+//   - get/list/delete: owner only (isOwner(uid))
+//   - create: public ONLY when parent portfolio exists and has published == true; exact schema, read == false
+//   - update: owner only (isOwner(uid)); must pass full message schema validation and modify only `read`
+//
+// Note on Public Contact Form:
+//   - Unauthenticated message creation is protected by parent-published check, strict schema, and
+//     size bounds, but Firestore rules alone cannot rate-limit spam. Enable Firebase App Check and/or
+//     route submissions through a rate-limited Cloud Function before broad production launch.
+//
+// Subcollection: portfolios/{uid}/stats
+// Document ID: {statId} (only 'overview' is permitted)
+// Fields:
+//   - views: int (required, >= 0; 0 or 1 on create; unchanged or +1 on update)
+//   - projectClicks: int (required, >= 0; 0 or 1 on create; unchanged or +1 on update)
+//   - resumeClicks: int (required, >= 0; 0 or 1 on create; unchanged or +1 on update)
+//   - lastViewedAt: timestamp (required)
+//
+// Access Patterns (portfolios/{uid}/stats/{statId}):
+//   - get/delete: owner only (isOwner(uid)), statId == 'overview' only
+//   - list: denied
+//   - create: statId == 'overview' AND parent portfolio exists with published == true;
+//             exact schema, counters int in [0, 1], lastViewedAt timestamp
+//   - update: statId == 'overview' AND parent portfolio exists with published == true;
+//             exact schema, each counter unchanged or +1 only, lastViewedAt timestamp
+//
+// Note on Public Analytics Counters:
+//   - Rules prevent arbitrary inflation per write, but cannot deduplicate repeated +1 calls from
+//     the same visitor or rate-limit abuse. Enable Firebase App Check or move increments behind a
+//     rate-limited Cloud Function before broad production launch.
+//
+// Collection: usernames
+// Document ID: {username} (3-30 chars, lowercase slug ^[a-z0-9]+(-[a-z0-9]+)*$, non-reserved)
+// Fields:
+//   - uid: string (required, immutable, must equal request.auth.uid)
+//   - published: bool (required) - mirrors portfolio published state for public lookup
+//   - updatedAt: timestamp (required)
+//
+// Access Patterns (usernames/{username}):
+//   - get: public (needed for published portfolio lookup and username availability checks)
+//   - list: denied (prevent scraping all usernames)
+//   - create: authenticated user claiming an unreserved, valid slug for their own uid
+//   - update/delete: owner only (resource.data.uid == request.auth.uid), uid immutable
+//
+// All other collections/paths are denied by default.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if authenticated user owns the path-scoped resource
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if authenticated user owns the existing document via its uid field
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    // Verify uid matches caller on create (when present)
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist on the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate the resulting document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed (or been removed) on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate a map contains all required keys and no extraneous keys
+    function hasExactKeys(mapData, keys) {
+      return mapData is map &&
+        mapData.keys().hasAll(keys) &&
+        mapData.keys().hasOnly(keys);
+    }
+
+    // Validate a string value is within min/max length bounds
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string &&
+        val.size() >= minLen &&
+        val.size() <= maxLen;
+    }
+
+    // Validate list type and maximum size bound
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // Validate optional URL (empty, http/https, or root-relative path)
+    // Prevents storing javascript:, data:, or other unsafe URI schemes
+    function isValidUrlOrEmpty(url) {
+      return url is string &&
+        url.size() <= 2000 &&
+        (url.size() == 0 ||
+         url.matches("^https://.*") ||
+         url.matches("^http://.*") ||
+         url.matches("^/.*"));
+    }
+
+    // Validate optional contact email (empty or standard email format)
+    function isValidEmailOrEmpty(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        (email.size() == 0 ||
+         email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"));
+    }
+
+    // Validate required email (3..254 chars, standard email format)
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 3 &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate lowercase slug username format, length, and reserved words
+    function isValidUsername(username) {
+      return username is string &&
+        username.size() >= 3 &&
+        username.size() <= 30 &&
+        username.matches("^[a-z0-9]+(-[a-z0-9]+)*$") &&
+        !(username in [
+          'admin', 'api', 'app', 'auth', 'dashboard', 'login', 'logout',
+          'new', 'p', 'preview', 'pricing', 'settings', 'signup', 'signin',
+          'u', 'user', 'users'
+        ]);
+    }
+
+    // Validate hex color string (#RGB through #RRGGBBAA)
+    function isValidHexColor(color) {
+      return color is string &&
+        color.matches("^#[0-9a-fA-F]{3,8}$");
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidTheme(theme) {
+      return theme is map &&
+        theme.keys().hasAll(['id', 'accentColor']) &&
+        theme.keys().hasOnly([
+          'id', 'accentColor', 'heroLayout', 'cardStyle', 'radius', 'bgPattern', 'fontPair'
+        ]) &&
+        theme.id in [
+          'obsidian-emerald', 'minimal-light', 'indigo-glass', 'sunset-copper',
+          'forest-sage', 'mono-terminal', 'bento-studio', 'swiss-editorial',
+          'nordic-slate', 'tokyo-night', 'broadsheet-press', 'retro-amber'
+        ] &&
+        isValidHexColor(theme.accentColor) &&
+        (!('heroLayout' in theme) || theme.heroLayout in ['left', 'centered', 'bento', 'sidebar', 'newspaper', 'showcase']) &&
+        (!('cardStyle' in theme) || theme.cardStyle in ['solid', 'glass', 'outline', 'brutalist']) &&
+        (!('radius' in theme) || theme.radius in ['sharp', 'soft', 'rounded']) &&
+        (!('bgPattern' in theme) || theme.bgPattern in ['dots', 'grid', 'glow', 'plain']) &&
+        (!('fontPair' in theme) || theme.fontPair in ['space-inter', 'jakarta', 'serif-inter', 'mono']);
+    }
+
+    function isValidEducation(education) {
+      return hasExactKeys(education, ['degree', 'specialization', 'institution']) &&
+        isBoundedString(education.degree, 0, 200) &&
+        isBoundedString(education.specialization, 0, 200) &&
+        isBoundedString(education.institution, 0, 200);
+    }
+
+    function isValidSocials(socials) {
+      return hasExactKeys(socials, ['github', 'githubLabel', 'linkedin', 'linkedinLabel']) &&
+        isValidUrlOrEmpty(socials.github) &&
+        isBoundedString(socials.githubLabel, 0, 200) &&
+        isValidUrlOrEmpty(socials.linkedin) &&
+        isBoundedString(socials.linkedinLabel, 0, 200);
+    }
+
+    function isValidProfile(profile) {
+      return hasExactKeys(profile, [
+          'name', 'shortMark', 'role', 'status', 'headline', 'bio',
+          'aboutParagraphs', 'education', 'email', 'resumeUrl', 'socials'
+        ]) &&
+        isBoundedString(profile.name, 0, 120) &&
+        isBoundedString(profile.shortMark, 0, 10) &&
+        isBoundedString(profile.role, 0, 160) &&
+        isBoundedString(profile.status, 0, 160) &&
+        isBoundedString(profile.headline, 0, 300) &&
+        isBoundedString(profile.bio, 0, 2000) &&
+        isValidList(profile.aboutParagraphs, 20) &&
+        isValidEducation(profile.education) &&
+        isValidEmailOrEmpty(profile.email) &&
+        isValidUrlOrEmpty(profile.resumeUrl) &&
+        isValidSocials(profile.socials);
+    }
+
+    function isValidContent(content) {
+      return content is map &&
+        content.keys().hasAll(['profile', 'projects', 'certificates', 'skills']) &&
+        content.keys().hasOnly([
+          'profile', 'projects', 'certificates', 'skills', 'experience', 'avatarUrl', 'extraSocials'
+        ]) &&
+        isValidProfile(content.profile) &&
+        isValidList(content.projects, 50) &&
+        isValidList(content.certificates, 50) &&
+        isValidList(content.skills, 30) &&
+        (!('experience' in content) || isValidList(content.experience, 30)) &&
+        (!('avatarUrl' in content) || isValidUrlOrEmpty(content.avatarUrl)) &&
+        (!('extraSocials' in content) || isValidList(content.extraSocials, 10));
+    }
+
+    function isValidPortfolio(data, uid) {
+      return hasOnlyAllowedFields([
+          'ownerId', 'username', 'published', 'theme', 'content', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'ownerId', 'username', 'published', 'theme', 'content', 'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        data.ownerId == uid &&
+        isValidUsername(data.username) &&
+        data.published is bool &&
+        isValidTheme(data.theme) &&
+        isValidContent(data.content) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUsernameClaim(data) {
+      return hasOnlyAllowedFields(['uid', 'published', 'updatedAt']) &&
+        hasRequiredFields(['uid', 'published', 'updatedAt']) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        data.published is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return hasExactKeys(data, ['name', 'email', 'subject', 'message', 'read', 'createdAt']) &&
+        isBoundedString(data.name, 1, 120) &&
+        isValidEmail(data.email) &&
+        isBoundedString(data.subject, 0, 200) &&
+        isBoundedString(data.message, 1, 3000) &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStats(data) {
+      return hasExactKeys(data, ['views', 'projectClicks', 'resumeClicks', 'lastViewedAt']) &&
+        data.views is int && data.views >= 0 &&
+        data.projectClicks is int && data.projectClicks >= 0 &&
+        data.resumeClicks is int && data.resumeClicks >= 0 &&
+        data.lastViewedAt is timestamp;
+    }
+
+    function isValidCounterStep(nextVal, prevVal) {
+      return nextVal == prevVal || nextVal == prevVal + 1;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Portfolios collection: one document per authenticated user
+    match /portfolios/{uid} {
+      // Allow owners to read their own portfolio (including non-existent doc on first sign-in).
+      // Allow public get only when the portfolio is explicitly published.
+      allow get: if isOwner(uid) ||
+        (resource != null && resource.data.published == true);
+
+      // Disallow enumerating/listing portfolios
+      allow list: if false;
+
+      // Owner-only create with full schema, slug, bounds, and required createdAt timestamp
+      allow create: if isOwner(uid) &&
+        hasRequiredFields(['createdAt']) &&
+        isValidPortfolio(request.resource.data, uid);
+
+      // Owner-only update with full schema validation and immutable ownerId / createdAt (if present)
+      allow update: if isOwner(uid) &&
+        isValidPortfolio(request.resource.data, uid) &&
+        areImmutableFieldsUnchanged(['ownerId']) &&
+        (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt']));
+
+      // Owner-only delete
+      allow delete: if isOwner(uid);
+
+      // Messages subcollection: public contact-form submissions for published portfolios
+      match /messages/{messageId} {
+        // Owner only for reading or listing inbox messages (contains visitor PII/email)
+        allow get, list: if isOwner(uid);
+
+        // Public create only when parent portfolio exists and is published,
+        // with strict schema, field bounds, email format, and initial read == false.
+        allow create: if exists(/databases/$(database)/documents/portfolios/$(uid)) &&
+          get(/databases/$(database)/documents/portfolios/$(uid)).data.published == true &&
+          isValidMessage(request.resource.data) &&
+          request.resource.data.read == false;
+
+        // Owner-only update: must pass full message validation and may modify ONLY `read`
+        allow update: if isOwner(uid) &&
+          isValidMessage(request.resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) &&
+          request.resource.data.read is bool;
+
+        // Owner-only delete
+        allow delete: if isOwner(uid);
+      }
+
+      // Stats subcollection: lightweight public analytics counters for published portfolios
+      match /stats/{statId} {
+        // Only the 'overview' summary doc is permitted; owner-only read
+        allow get: if statId == 'overview' && isOwner(uid);
+
+        // Disallow listing stats documents
+        allow list: if false;
+
+        // Public create only for 'overview' when parent portfolio exists and is published;
+        // counters must be ints in [0, 1] and lastViewedAt must be a timestamp.
+        allow create: if statId == 'overview' &&
+          exists(/databases/$(database)/documents/portfolios/$(uid)) &&
+          get(/databases/$(database)/documents/portfolios/$(uid)).data.published == true &&
+          isValidStats(request.resource.data) &&
+          request.resource.data.views <= 1 &&
+          request.resource.data.projectClicks <= 1 &&
+          request.resource.data.resumeClicks <= 1;
+
+        // Public update only for 'overview' when parent portfolio exists and is published;
+        // strict schema, each counter may only stay equal or increment by exactly +1.
+        allow update: if statId == 'overview' &&
+          exists(/databases/$(database)/documents/portfolios/$(uid)) &&
+          get(/databases/$(database)/documents/portfolios/$(uid)).data.published == true &&
+          isValidStats(request.resource.data) &&
+          isValidCounterStep(request.resource.data.views, resource.data.views) &&
+          isValidCounterStep(request.resource.data.projectClicks, resource.data.projectClicks) &&
+          isValidCounterStep(request.resource.data.resumeClicks, resource.data.resumeClicks);
+
+        // Owner-only delete for 'overview'
+        allow delete: if statId == 'overview' && isOwner(uid);
+      }
+    }
+
+    // Usernames lookup collection: maps lowercase slug -> owner uid & published flag
+    match /usernames/{username} {
+      // Public single-document get for portfolio resolution and username availability checks
+      allow get: if true;
+
+      // Disallow listing/scraping all usernames
+      allow list: if false;
+
+      // Authenticated user may claim a valid, unreserved username for themselves only
+      allow create: if isAuthenticated() &&
+        isValidUsername(username) &&
+        uidUnchanged() &&
+        isValidUsernameClaim(request.resource.data);
+
+      // Only the current owner may update their claim; uid cannot be reassigned
+      allow update: if isDocOwner() &&
+        isValidUsername(username) &&
+        uidNotModified() &&
+        isValidUsernameClaim(request.resource.data);
+
+      // Only the current owner may release/delete their username claim
+      allow delete: if isDocOwner();
+    }
+
+    // ===============================================================
+    // Default Deny Catch-All
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
