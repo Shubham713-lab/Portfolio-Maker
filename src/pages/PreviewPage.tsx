@@ -17,8 +17,8 @@ export const PreviewPage: React.FC = () => {
 
   useDocumentMeta(
     portfolio
-      ? `Preview: ${portfolio.content.profile.name} — Portfolio Studio`
-      : "Draft Preview — Portfolio Studio",
+      ? `Preview: ${portfolio.content.profile.name} — Portlys`
+      : "Draft Preview — Portlys",
     portfolio?.content.profile.bio
   );
 

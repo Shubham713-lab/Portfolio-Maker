@@ -5,4 +5,5 @@ dist-ssr
 .env.local
 *.local
 .firebase
+.netlify
 .DS_Store

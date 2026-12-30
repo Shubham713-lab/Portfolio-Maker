@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #090d11;
-  --color-surface: #0f151c;
-  --color-surface-elevated: #151d26;
-  --color-accent: #00f59b;
-  --color-accent-dim: #00c97e;
-  --color-ink: #f3f7fa;
-  --color-ink-body: #c9d4e0;
-  --color-ink-muted: #8b9cb0;
+  --color-bg: #13110f;
+  --color-surface: #1b1815;
+  --color-surface-elevated: #24201c;
+  --color-accent: #d97757;
+  --color-accent-dim: #c26445;
+  --color-ink: #f1ece4;
+  --color-ink-body: #cfc7bc;
+  --color-ink-muted: #8f8679;
 
-  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Serif", Georgia, serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -38,8 +38,8 @@
   }
 
   ::selection {
-    background-color: rgba(0, 245, 155, 0.22);
-    color: #f3f7fa;
+    background-color: rgba(217, 119, 87, 0.28);
+    color: #f1ece4;
   }
 
   :focus-visible {
@@ -48,6 +48,7 @@
   }
 }
 
+/* Kept for user portfolio templates that choose dots/grid patterns */
 .bg-dot-grid {
   background-image: radial-gradient(
     rgba(255, 255, 255, 0.08) 1px,
@@ -78,20 +79,20 @@
   background-size: 40px 40px;
 }
 
-/* Subtle custom scrollbar for dashboard panels */
+/* Warm understated scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(241, 236, 228, 0.14);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(241, 236, 228, 0.24);
 }
 
 @media (prefers-reduced-motion: reduce) {

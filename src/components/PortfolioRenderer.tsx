@@ -266,20 +266,20 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
       )}
 
       {!embedded && isExample && !isPreview && (
-        <div className="sticky top-0 z-50 flex items-center justify-between border-b border-accent/25 bg-[#090d11]/90 px-4 py-2 text-xs text-[#c9d4e0] backdrop-blur-md">
-          <span className="font-mono">
-            Sample Portfolio · Built with Portfolio Studio
+        <div className="sticky top-0 z-50 flex items-center justify-between border-b border-[#f1ece4]/12 bg-[#13110f]/95 px-4 py-2 text-xs text-[#cfc7bc] backdrop-blur-md">
+          <span className="font-mono text-[11px]">
+            Sample Edition · Built with Portlys
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <Link
               to="/"
-              className="hidden rounded-md px-2.5 py-1 text-[#8b9cb0] hover:text-white sm:inline-block"
+              className="hidden text-[#8f8679] transition hover:text-[#f1ece4] sm:inline-block"
             >
               Home
             </Link>
             <Link
               to="/auth"
-              className="rounded-md bg-[#00f59b] px-2.5 py-1 font-semibold text-[#090d11] hover:bg-[#00c97e]"
+              className="rounded-full bg-[#d97757] px-3 py-1 font-medium text-[#13110f] transition hover:bg-[#c26445]"
             >
               Create Yours
             </Link>
@@ -1717,7 +1717,7 @@ export const PortfolioRenderer: React.FC<PortfolioRendererProps> = ({
           <p className="font-mono">
             Built with{" "}
             <Link to="/" className="hover:underline" style={{ color: accent }}>
-              Portfolio Studio
+              Portlys
             </Link>
           </p>
         </div>

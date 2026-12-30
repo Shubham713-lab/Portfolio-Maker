@@ -19,7 +19,7 @@ export const PublicPortfolioPage: React.FC = () => {
       ? `${portfolio.content.profile.name}${portfolio.content.profile.role ? ` — ${portfolio.content.profile.role}` : ""}`
       : loading
         ? "Loading portfolio…"
-        : "Portfolio Not Found — Portfolio Studio",
+        : "Portfolio Not Found — Portlys",
     portfolio?.content.profile.bio
   );
 

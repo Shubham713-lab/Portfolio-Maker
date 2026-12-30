@@ -1,9 +1,8 @@
 import { useEffect } from "react";
 
-const DEFAULT_TITLE =
-  "Portfolio Studio — Build & Maintain Your Developer Portfolio";
+const DEFAULT_TITLE = "Portlys — A Quiet Place to Publish Your Work";
 const DEFAULT_DESC =
-  "Create, customize, and publish your developer portfolio from one dark-mode Admin Studio dashboard.";
+  "Craft, curate, and publish a distinctive developer portfolio from one calm editorial studio.";
 
 export function useDocumentMeta(title?: string, description?: string) {
   useEffect(() => {

@@ -1,17 +1,5 @@
 import React from "react";
-import {
-  ArrowRight,
-  Award,
-  ExternalLink,
-  Eye,
-  FileDown,
-  Globe,
-  Mail,
-  MousePointerClick,
-  Palette,
-  Plus,
-  Upload,
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight, Copy, Plus, Upload } from "lucide-react";
 import type {
   DashboardView,
   PortfolioDocument,
@@ -27,6 +15,7 @@ interface OverviewViewProps {
   onQuickNewProject: () => void;
   onQuickNewCredential: (type: "certificate" | "achievement") => void;
   onTriggerImport: () => void;
+  onCopyUrl: () => void;
   onPublish: () => void;
   saving: boolean;
 }
@@ -39,186 +28,148 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onQuickNewProject,
   onQuickNewCredential,
   onTriggerImport,
+  onCopyUrl,
   onPublish,
   saving,
 }) => {
   const { content, theme, username, published } = portfolio;
+  const firstName =
+    (content.profile.name || "Creator").trim().split(/\s+/)[0] || "Creator";
   const featuredCount = content.projects.filter((p) => p.featured).length;
-  const certCount = content.certificates.filter((c) => c.type === "certificate").length;
-  const achCount = content.certificates.filter((c) => c.type === "achievement").length;
   const totalSkills = content.skills.reduce((sum, g) => sum + g.items.length, 0);
-  const activePreset = THEME_PRESETS.find((t) => t.id === theme.id) ?? THEME_PRESETS[0];
+  const activePreset =
+    THEME_PRESETS.find((t) => t.id === theme.id) ?? THEME_PRESETS[0];
+
+  const metrics = [
+    { label: "Views", value: stats.views },
+    { label: "Project clicks", value: stats.projectClicks },
+    { label: "Resume clicks", value: stats.resumeClicks },
+    { label: "Projects", value: content.projects.length },
+    { label: "Skills", value: totalSkills },
+    {
+      label: "Unread",
+      value: unreadMessages,
+      onClick: () => onNavigate("messages"),
+      accent: unreadMessages > 0,
+    },
+  ];
 
   return (
-    <section className="space-y-6">
-      {/* Stat Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-white/8 bg-surface p-5">
-          <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
-            Projects
+    <section className="space-y-8">
+      {/* Editorial Greeting & Live URL Bar */}
+      <div className="flex flex-col justify-between gap-6 border-b border-[#f1ece4]/10 pb-8 md:flex-row md:items-end">
+        <div>
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-muted">
+            {published ? "Published · Live" : "Private · Draft only"}
           </p>
-          <p className="mt-2 font-display text-3xl font-bold text-ink">
-            {content.projects.length}
-          </p>
-          <p className="mt-1 text-xs text-accent">{featuredCount} featured</p>
-        </div>
-
-        <div className="rounded-2xl border border-white/8 bg-surface p-5">
-          <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
-            Certificates
-          </p>
-          <p className="mt-2 font-display text-3xl font-bold text-ink">
-            {certCount}
-          </p>
-          <p className="mt-1 text-xs text-ink-muted">Published credentials</p>
-        </div>
-
-        <div className="rounded-2xl border border-white/8 bg-surface p-5">
-          <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
-            Achievements
-          </p>
-          <p className="mt-2 font-display text-3xl font-bold text-ink">
-            {achCount}
-          </p>
-          <p className="mt-1 text-xs text-ink-muted">Hackathons & awards</p>
-        </div>
-
-        <div className="rounded-2xl border border-white/8 bg-surface p-5">
-          <p className="font-mono text-xs uppercase tracking-wider text-ink-muted">
-            Skills
-          </p>
-          <p className="mt-2 font-display text-3xl font-bold text-ink">
-            {totalSkills}
-          </p>
-          <p className="mt-1 text-xs text-ink-muted">
-            across {content.skills.length} categories
-          </p>
-        </div>
-      </div>
-
-      {/* Analytics Strip */}
-      <div className="rounded-2xl border border-white/8 bg-surface p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-sm font-semibold text-ink">
-            Portfolio Analytics
+          <h2 className="mt-2 font-display text-4xl tracking-tight text-ink sm:text-5xl">
+            Good to see you, <span className="italic text-accent">{firstName}.</span>
           </h2>
-          <span className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-            All time
-          </span>
+          <p className="mt-2 text-sm text-ink-muted">
+            {featuredCount} featured project{featuredCount === 1 ? "" : "s"} ·{" "}
+            {content.certificates.length} credential
+            {content.certificates.length === 1 ? "" : "s"} ·{" "}
+            {(content.experience ?? []).length} experience entr
+            {(content.experience ?? []).length === 1 ? "y" : "ies"}
+          </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="flex items-center gap-3 rounded-xl border border-white/6 bg-bg/60 px-4 py-3">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-accent/25 bg-accent/10 text-accent">
-              <Eye className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="font-display text-xl font-bold text-ink">
-                {stats.views}
-              </p>
-              <p className="text-[11px] text-ink-muted">Total views</p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-3 rounded-xl border border-white/6 bg-bg/60 px-4 py-3">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-400/10 text-sky-300">
-              <MousePointerClick className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="font-display text-xl font-bold text-ink">
-                {stats.projectClicks}
-              </p>
-              <p className="text-[11px] text-ink-muted">Project clicks</p>
-            </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 rounded-full border border-[#f1ece4]/12 bg-surface px-3.5 py-1.5">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                published ? "bg-accent" : "bg-ink-muted"
+              }`}
+            />
+            <code className="font-mono text-xs text-ink">/p/{username}</code>
+            <button
+              type="button"
+              onClick={onCopyUrl}
+              aria-label="Copy public URL"
+              className="rounded-full p-1 text-ink-muted transition hover:text-ink"
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </button>
           </div>
-
-          <div className="flex items-center gap-3 rounded-xl border border-white/6 bg-bg/60 px-4 py-3">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet-400/25 bg-violet-400/10 text-violet-300">
-              <FileDown className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="font-display text-xl font-bold text-ink">
-                {stats.resumeClicks}
-              </p>
-              <p className="text-[11px] text-ink-muted">Resume clicks</p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate("messages")}
-            className="flex items-center gap-3 rounded-xl border border-white/6 bg-bg/60 px-4 py-3 text-left transition hover:border-accent/35"
+          <a
+            href={`/p/${username}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-full border border-[#f1ece4]/12 bg-surface px-3.5 py-2 text-xs font-medium text-ink transition hover:border-accent/50"
           >
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-400/25 bg-amber-400/10 text-amber-300">
-              <Mail className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="font-display text-xl font-bold text-ink">
-                {unreadMessages}
-              </p>
-              <p className="text-[11px] text-ink-muted">Unread messages</p>
-            </div>
-          </button>
+            <span>Visit</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </a>
         </div>
       </div>
 
-      {/* Quick Actions */}
-      <div className="rounded-2xl border border-white/8 bg-surface p-5">
-        <h2 className="font-display text-sm font-semibold text-ink">
-          Quick Actions
-        </h2>
-        <div className="mt-3 flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={onQuickNewProject}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-bg transition hover:bg-accent-dim"
+      {/* Quiet Single-Row Hairline Metrics Ledger */}
+      <div className="grid grid-cols-2 gap-y-5 border-b border-[#f1ece4]/10 pb-8 sm:grid-cols-3 lg:grid-cols-6">
+        {metrics.map((m) => (
+          <div
+            key={m.label}
+            className={m.onClick ? "cursor-pointer group" : ""}
+            onClick={m.onClick}
           >
-            <Plus className="h-3.5 w-3.5" />
-            <span>New Project</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onQuickNewCredential("certificate")}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-surface-elevated px-4 py-2 text-xs font-medium text-ink transition hover:border-accent/40 hover:text-accent"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add Certificate</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onQuickNewCredential("achievement")}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-surface-elevated px-4 py-2 text-xs font-medium text-ink transition hover:border-accent/40 hover:text-accent"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add Achievement</span>
-          </button>
-          <button
-            type="button"
-            onClick={onTriggerImport}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-surface-elevated px-4 py-2 text-xs font-medium text-ink-muted transition hover:text-ink"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            <span>Import JSON</span>
-          </button>
-          <button
-            type="button"
-            onClick={onPublish}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-accent/35 bg-accent/10 px-4 py-2 text-xs font-medium text-accent transition hover:bg-accent/20 disabled:opacity-60"
-          >
-            <Globe className="h-3.5 w-3.5" />
-            <span>{saving ? "Publishing…" : "Publish Live"}</span>
-          </button>
-        </div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
+              {m.label}
+            </p>
+            <p
+              className={`mt-1.5 font-display text-3xl tracking-tight ${
+                m.accent ? "text-accent" : "text-ink"
+              } ${m.onClick ? "group-hover:text-accent transition" : ""}`}
+            >
+              {m.value}
+            </p>
+          </div>
+        ))}
       </div>
 
-      {/* Two Column Summary */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      {/* Quick Actions Strip */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          onClick={onQuickNewProject}
+          className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-[#13110f] transition hover:bg-accent-dim"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>New Project</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onQuickNewCredential("certificate")}
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#f1ece4]/12 bg-surface px-4 py-2 text-xs font-medium text-ink transition hover:border-accent/50"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>Add Credential</span>
+        </button>
+        <button
+          type="button"
+          onClick={onTriggerImport}
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#f1ece4]/12 bg-surface px-4 py-2 text-xs font-medium text-ink-muted transition hover:text-ink"
+        >
+          <Upload className="h-3.5 w-3.5" />
+          <span>Import JSON</span>
+        </button>
+        <button
+          type="button"
+          onClick={onPublish}
+          disabled={saving}
+          className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/10 px-4 py-2 text-xs font-medium text-accent transition hover:bg-accent/20 disabled:opacity-60"
+        >
+          <span>{saving ? "Publishing…" : "Publish changes"}</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      {/* Two-Column Editorial Curation */}
+      <div className="grid gap-8 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-7">
-          <div className="rounded-2xl border border-white/8 bg-surface p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-ink">
-                Recent Projects
-              </h2>
+          <div>
+            <div className="mb-3 flex items-baseline justify-between">
+              <h3 className="font-display text-2xl tracking-tight text-ink">
+                Recent work
+              </h3>
               <button
                 type="button"
                 onClick={() => onNavigate("projects")}
@@ -229,23 +180,23 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </button>
             </div>
             {content.projects.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-white/10 py-6 text-center text-xs text-ink-muted">
-                No projects yet. Click "+ New Project" to add your first one.
+              <p className="rounded-2xl border border-dashed border-[#f1ece4]/15 py-8 text-center text-xs text-ink-muted">
+                No projects curated yet.
               </p>
             ) : (
-              <div className="space-y-2.5">
-                {content.projects.slice(0, 4).map((p) => (
+              <div className="divide-y divide-[#f1ece4]/10 border-t border-b border-[#f1ece4]/10">
+                {content.projects.slice(0, 5).map((p) => (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/6 bg-bg/60 px-4 py-3"
+                    className="flex items-center justify-between gap-4 py-3.5"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-medium text-ink">
+                        <p className="truncate font-display text-xl text-ink">
                           {p.title}
                         </p>
                         {p.featured && (
-                          <span className="shrink-0 rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 font-mono text-[9px] text-accent">
+                          <span className="shrink-0 font-mono text-[9px] uppercase tracking-wider text-accent">
                             Featured
                           </span>
                         )}
@@ -262,155 +213,64 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </div>
             )}
           </div>
-
-          <div className="rounded-2xl border border-white/8 bg-surface p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-ink">
-                Recent Credentials
-              </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate("certificates")}
-                className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
-              >
-                <span>Manage all</span>
-                <ArrowRight className="h-3 w-3" />
-              </button>
-            </div>
-            {content.certificates.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-white/10 py-6 text-center text-xs text-ink-muted">
-                No certificates or achievements added yet.
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {content.certificates.slice(0, 4).map((c) => (
-                  <div
-                    key={c.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/6 bg-bg/60 px-4 py-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Award className="h-4 w-4 shrink-0 text-accent" />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-ink">
-                          {c.title}
-                        </p>
-                        <p className="truncate text-xs text-ink-muted">
-                          {c.issuer} · {c.type}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="shrink-0 font-mono text-[11px] text-ink-muted">
-                      {c.year || "—"}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
 
-        <div className="space-y-6 lg:col-span-5">
-          {/* Public Site Card */}
-          <div className="rounded-2xl border border-white/8 bg-surface p-5">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-ink">
-                Public Portfolio
-              </h2>
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${
-                  published
-                    ? "border-accent/35 bg-accent/10 text-accent"
-                    : "border-white/15 bg-white/5 text-ink-muted"
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    published ? "bg-accent" : "bg-ink-muted"
-                  }`}
-                />
-                {published ? "Live" : "Private"}
-              </span>
-            </div>
-            <p className="mt-2 text-xs text-ink-muted">
-              Your public URL path:
-            </p>
-            <div className="mt-2 flex items-center justify-between rounded-xl border border-white/10 bg-bg px-3.5 py-2.5">
-              <code className="truncate font-mono text-xs text-ink">
-                /p/{username}
-              </code>
-              <a
-                href={`/p/${username}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ml-2 inline-flex shrink-0 items-center gap-1 text-xs font-medium text-accent hover:underline"
-              >
-                <span>Open</span>
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
-          </div>
-
-          {/* Active Theme Card */}
-          <div className="rounded-2xl border border-white/8 bg-surface p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-ink">
-                Active Theme
-              </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate("theme")}
-                className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
-              >
-                <Palette className="h-3 w-3" />
-                <span>Customize</span>
-              </button>
-            </div>
+        <div className="space-y-5 lg:col-span-5">
+          {/* Active Edition Specimen */}
+          <div className="overflow-hidden rounded-2xl border border-[#f1ece4]/12 bg-surface">
             <div
-              className="rounded-xl border border-white/10 p-4"
+              className="flex h-32 flex-col justify-between p-5"
               style={{ backgroundColor: activePreset.previewBg }}
             >
               <div className="flex items-center justify-between">
                 <span
-                  className="font-display text-sm font-semibold"
-                  style={{ color: activePreset.previewInk }}
+                  className="font-mono text-[10px] uppercase tracking-wider"
+                  style={{ color: theme.accentColor }}
                 >
-                  {activePreset.name}
+                  {theme.heroLayout ?? activePreset.defaults.heroLayout} layout
                 </span>
                 <span
-                  className="h-4 w-4 rounded-full border border-white/20"
+                  className="h-3.5 w-3.5 rounded-full border border-black/15"
                   style={{ backgroundColor: theme.accentColor }}
-                  title={theme.accentColor}
                 />
               </div>
               <p
-                className="mt-1 text-xs"
-                style={{ color: activePreset.previewMuted }}
+                className="font-display text-3xl leading-none"
+                style={{ color: activePreset.previewInk }}
               >
-                Accent: <code className="font-mono">{theme.accentColor}</code>
+                {activePreset.name}
               </p>
+            </div>
+            <div className="flex items-center justify-between px-5 py-3.5">
+              <span className="font-mono text-[11px] text-ink-muted">
+                Accent {theme.accentColor}
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigate("theme")}
+                className="text-xs font-medium text-accent hover:underline"
+              >
+                Switch edition →
+              </button>
             </div>
           </div>
 
-          {/* Profile Snapshot */}
-          <div className="rounded-2xl border border-white/8 bg-surface p-5">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-ink">
-                Profile Snapshot
-              </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate("profile")}
-                className="text-xs text-accent hover:underline"
-              >
-                Edit
-              </button>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-accent/35 bg-accent/12 font-mono text-sm font-bold text-accent">
-                {content.profile.shortMark || "PM"}
-              </span>
+          {/* Profile Card */}
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#f1ece4]/10 bg-surface p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              {content.avatarUrl ? (
+                <img
+                  src={content.avatarUrl}
+                  alt={content.profile.name}
+                  className="h-11 w-11 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-accent/35 bg-accent/12 font-display text-lg italic text-accent">
+                  {content.profile.shortMark || "P"}
+                </span>
+              )}
               <div className="min-w-0">
-                <p className="truncate font-display text-sm font-semibold text-ink">
+                <p className="truncate font-display text-xl text-ink">
                   {content.profile.name}
                 </p>
                 <p className="truncate text-xs text-ink-muted">
@@ -418,6 +278,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </p>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => onNavigate("profile")}
+              className="shrink-0 text-xs text-accent hover:underline"
+            >
+              Edit
+            </button>
           </div>
         </div>
       </div>

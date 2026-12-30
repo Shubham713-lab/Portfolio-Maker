@@ -297,7 +297,7 @@ export const ExperienceView: React.FC<ExperienceViewProps> = ({
                   onChange={(e) =>
                     setEditing({ ...editing, current: e.target.checked })
                   }
-                  className="h-4 w-4 rounded accent-[#00f59b]"
+                  className="h-4 w-4 rounded accent-[#d97757]"
                 />
                 <span>I currently work in this role</span>
               </label>

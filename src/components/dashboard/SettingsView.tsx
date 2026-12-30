@@ -139,7 +139,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               type="checkbox"
               checked={portfolio.published}
               onChange={(e) => onPublishedChange(e.target.checked)}
-              className="h-4 w-4 accent-[#00f59b]"
+              className="h-4 w-4 accent-[#d97757]"
             />
             <span className="font-medium text-ink">
               {portfolio.published ? "Published (Public)" : "Unpublished (Private)"}

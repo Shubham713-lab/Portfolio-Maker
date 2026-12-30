@@ -563,7 +563,7 @@ export const ProjectsView: React.FC<ProjectsViewProps> = ({
                       onChange={(e) =>
                         setEditing({ ...editing, featured: e.target.checked })
                       }
-                      className="h-4 w-4 rounded accent-[#00f59b]"
+                      className="h-4 w-4 rounded accent-[#d97757]"
                     />
                     <span>Featured project</span>
                   </label>
